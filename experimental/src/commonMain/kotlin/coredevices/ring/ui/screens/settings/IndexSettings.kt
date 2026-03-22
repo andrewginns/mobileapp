@@ -22,12 +22,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -44,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +64,8 @@ import coredevices.ring.agent.builtin_servlets.reminders.ReminderProvider
 import coredevices.ring.data.NoteShortcutType
 import coredevices.ring.agent.integrations.GTasksIntegration
 import coredevices.ring.agent.integrations.NotionIntegration
+import coredevices.ring.api.AgentBackend
+import coredevices.ring.api.OpenAiApiKeySource
 import coredevices.ring.database.MusicControlMode
 import coredevices.ring.database.Preferences
 import coredevices.ring.database.SecondaryMode
@@ -102,6 +111,14 @@ fun IndexSettings(coreNav: CoreNav) {
     val musicControlMode by viewModel.musicControlMode.collectAsState()
     val secondaryMode by viewModel.secondaryMode.collectAsState()
     val noteShortcut by viewModel.noteShortcut.collectAsState()
+    val showAgentBackendDialog by viewModel.showAgentBackendDialog.collectAsState()
+    val showOpenAiApiKeyDialog by viewModel.showOpenAiApiKeyDialog.collectAsState()
+    val agentBackendOverride by viewModel.agentBackendOverride.collectAsStateWithLifecycle()
+    val effectiveAgentBackend by viewModel.effectiveAgentBackend.collectAsStateWithLifecycle()
+    val userOpenAiApiKey by viewModel.userOpenAiApiKey.collectAsStateWithLifecycle()
+    val openAiApiKeySource by viewModel.openAiApiKeySource.collectAsStateWithLifecycle()
+    val openAiConfigSummary by viewModel.openAiConfigSummary.collectAsStateWithLifecycle()
+    val openAiApiKeyTestState by viewModel.openAiApiKeyTestState.collectAsStateWithLifecycle()
 
     if (showModelDialog != null) {
         ModelDownloadDialog(
@@ -155,6 +172,29 @@ fun IndexSettings(coreNav: CoreNav) {
             onDismissRequest = {
                 viewModel.closeNoteShortcutDialog()
             }
+        )
+    }
+    if (showAgentBackendDialog) {
+        AgentBackendDialog(
+            defaultBackend = viewModel.defaultAgentBackend,
+            selectedOverride = agentBackendOverride,
+            onBackendSelected = {
+                viewModel.setAgentBackendOverride(it)
+                viewModel.closeAgentBackendDialog()
+            },
+            onDismissRequest = viewModel::closeAgentBackendDialog
+        )
+    }
+    if (showOpenAiApiKeyDialog) {
+        OpenAiApiKeyDialog(
+            savedApiKey = userOpenAiApiKey,
+            apiKeySource = openAiApiKeySource,
+            testState = openAiApiKeyTestState,
+            onDismissRequest = viewModel::closeOpenAiApiKeyDialog,
+            onSave = viewModel::saveOpenAiApiKey,
+            onClear = viewModel::clearOpenAiApiKey,
+            onTest = viewModel::testOpenAiApiKey,
+            onResetTestState = viewModel::resetOpenAiApiKeyTestState
         )
     }
     if (vermillionDialogOpen) {
@@ -322,6 +362,28 @@ fun IndexSettings(coreNav: CoreNav) {
                         )
                     },
                     trailingContent = {}
+                )
+            }
+            item {
+                ListItem(
+                    modifier = Modifier.clickable(onClick = viewModel::showAgentBackendDialog),
+                    headlineContent = { Text("Agent Backend") },
+                    supportingContent = {
+                        val summary = when (agentBackendOverride) {
+                            null -> "${effectiveAgentBackend.title} (build default)"
+                            else -> effectiveAgentBackend.title
+                        }
+                        Text(summary)
+                    }
+                )
+            }
+            item {
+                ListItem(
+                    modifier = Modifier.clickable(onClick = viewModel::showOpenAiApiKeyDialog),
+                    headlineContent = { Text("OpenAI API Key") },
+                    supportingContent = {
+                        Text(openAiConfigSummary)
+                    }
                 )
             }
             item {
@@ -524,6 +586,181 @@ fun MusicControlDialog(
                             fontSize = 12.sp,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AgentBackendDialog(
+    defaultBackend: AgentBackend,
+    selectedOverride: AgentBackend?,
+    onBackendSelected: (AgentBackend?) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    var targetBackend by remember(selectedOverride) { mutableStateOf(selectedOverride) }
+    M3Dialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text("Agent Backend") },
+        buttons = {
+            TextButton(onClick = onDismissRequest) {
+                Text("Cancel")
+            }
+            TextButton(onClick = { onBackendSelected(targetBackend) }) {
+                Text("OK")
+            }
+        }
+    ) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                BackendChoiceRow(
+                    selected = targetBackend == null,
+                    title = "${defaultBackend.title} (Default)",
+                    subtitle = "Use the build-config backend selection.",
+                    onClick = { targetBackend = null }
+                )
+            }
+            AgentBackend.entries.forEach { backend ->
+                item(backend.storageKey) {
+                    BackendChoiceRow(
+                        selected = targetBackend == backend,
+                        title = backend.title,
+                        subtitle = when (backend) {
+                            AgentBackend.Nenya -> "Uses the existing Nenya backend and authenticated app flow."
+                            AgentBackend.OpenAiResponses -> "Calls the OpenAI Responses API directly and still uses local tools in-app."
+                        },
+                        onClick = { targetBackend = backend }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackendChoiceRow(
+    selected: Boolean,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(title)
+            Text(
+                subtitle,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun OpenAiApiKeyDialog(
+    savedApiKey: String?,
+    apiKeySource: OpenAiApiKeySource,
+    testState: SettingsViewModel.OpenAiApiKeyTestState,
+    onDismissRequest: () -> Unit,
+    onSave: (String) -> Unit,
+    onClear: () -> Unit,
+    onTest: (String) -> Unit,
+    onResetTestState: () -> Unit,
+) {
+    var draft by remember(savedApiKey) { mutableStateOf(savedApiKey.orEmpty()) }
+    var showApiKey by remember { mutableStateOf(false) }
+
+    M3Dialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text("OpenAI API Key") },
+        buttons = {
+            TextButton(onClick = onDismissRequest) {
+                Text("Cancel")
+            }
+            TextButton(
+                onClick = {
+                    onSave(draft)
+                    onDismissRequest()
+                }
+            ) {
+                Text("Save")
+            }
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                when (apiKeySource) {
+                    OpenAiApiKeySource.UserProvided -> "A user-provided key is saved securely on this device."
+                    OpenAiApiKeySource.BuildConfig -> "No user key is saved. The app will fall back to the bundled build-config key."
+                    OpenAiApiKeySource.Missing -> "No OpenAI key is configured yet."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = draft,
+                onValueChange = {
+                    draft = it
+                    onResetTestState()
+                },
+                label = { Text("API Key") },
+                singleLine = true,
+                visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(
+                        onClick = { showApiKey = !showApiKey },
+                        colors = IconButtonDefaults.iconButtonColors()
+                    ) {
+                        Icon(
+                            if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (showApiKey) "Hide API key" else "Show API key"
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onTest(draft) },
+                    enabled = testState !is SettingsViewModel.OpenAiApiKeyTestState.Testing
+                ) {
+                    if (testState is SettingsViewModel.OpenAiApiKeyTestState.Testing) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Test")
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        draft = ""
+                        onResetTestState()
+                        onClear()
+                    }
+                ) {
+                    Text("Clear")
+                }
+            }
+            when (testState) {
+                is SettingsViewModel.OpenAiApiKeyTestState.Idle -> Unit
+                is SettingsViewModel.OpenAiApiKeyTestState.Testing -> {
+                    Text("Testing key with a live Responses API request...")
+                }
+                is SettingsViewModel.OpenAiApiKeyTestState.Success -> {
+                    Text(
+                        testState.message,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                is SettingsViewModel.OpenAiApiKeyTestState.Error -> {
+                    Text(
+                        testState.message,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }

@@ -17,6 +17,7 @@ interface Preferences {
     val useCactusAgent: StateFlow<Boolean>
     val useCactusTranscription: StateFlow<Boolean>
     val cactusMode: CactusSTTMode
+    val agentBackendOverride: StateFlow<coredevices.ring.api.AgentBackend?>
     val ringPaired: StateFlow<String?>
     val ringPairedOld: StateFlow<Boolean>
     val musicControlMode: StateFlow<MusicControlMode>
@@ -31,6 +32,7 @@ interface Preferences {
     suspend fun setUseCactusAgent(useCactus: Boolean)
     suspend fun setUseCactusTranscription(useCactus: Boolean)
     fun setCactusMode(mode: CactusSTTMode)
+    suspend fun setAgentBackendOverride(backend: coredevices.ring.api.AgentBackend?)
     fun setRingPaired(id: String?)
     fun setMusicControlMode(mode: MusicControlMode)
     suspend fun setLastSyncIndex(index: Int?)
@@ -49,6 +51,10 @@ class PreferencesImpl(private val settings: Settings): Preferences {
     private val _useCactusTranscription = MutableStateFlow(settings.getBoolean("use_cactus_transcription", true))
     override val useCactusTranscription = _useCactusTranscription.asStateFlow()
     override val cactusMode get() = CactusSTTMode.fromId(settings.getInt("cactus_mode", 0))
+    private val _agentBackendOverride = MutableStateFlow(
+        coredevices.ring.api.AgentBackend.fromStorageKey(settings.getStringOrNull("agent_backend_override"))
+    )
+    override val agentBackendOverride = _agentBackendOverride.asStateFlow()
     private val _ringPaired = MutableStateFlow(
         try {
             settings.getStringOrNull("ring_paired")
@@ -112,6 +118,17 @@ class PreferencesImpl(private val settings: Settings): Preferences {
 
     override fun setCactusMode(mode: CactusSTTMode) {
         settings.putInt("cactus_mode", mode.id)
+    }
+
+    override suspend fun setAgentBackendOverride(backend: coredevices.ring.api.AgentBackend?) {
+        withContext(Dispatchers.IO) {
+            if (backend == null) {
+                settings.remove("agent_backend_override")
+            } else {
+                settings.putString("agent_backend_override", backend.storageKey)
+            }
+            _agentBackendOverride.value = backend
+        }
     }
 
     override fun setRingPaired(id: String?) {

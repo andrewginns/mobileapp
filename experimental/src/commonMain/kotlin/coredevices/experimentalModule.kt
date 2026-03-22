@@ -21,12 +21,12 @@ import coredevices.ring.agent.builtin_servlets.reminders.ReminderFactory
 import coredevices.ring.agent.integrations.GTasksIntegration
 import coredevices.ring.agent.integrations.UIEmailIntegration
 import coredevices.ring.api.AgentBackend
+import coredevices.ring.api.AgentBackendSettingsRepository
 import coredevices.ring.api.ApiConfig
 import coredevices.ring.api.GoogleTasksApi
 import coredevices.ring.api.NenyaClient
-import coredevices.ring.api.NenyaClientImpl
 import coredevices.ring.api.NotionApi
-import coredevices.ring.api.OpenAiResponsesClient
+import coredevices.ring.api.RuntimeAgentClient
 import coredevices.ring.audio.M4aEncoder
 import coredevices.ring.database.Preferences
 import coredevices.ring.database.PreferencesImpl
@@ -140,13 +140,9 @@ val experimentalModule = module {
             tokenUrl = CommonBuildKonfig.TOKEN_URL,
         )
     }
+    singleOf(::AgentBackendSettingsRepository)
 
-    single<NenyaClient> {
-        when (get<ApiConfig>().agentBackend) {
-            AgentBackend.Nenya -> NenyaClientImpl(get())
-            AgentBackend.OpenAiResponses -> OpenAiResponsesClient(get())
-        }
-    }
+    single<NenyaClient> { RuntimeAgentClient(get(), get()) }
     singleOf(::NotionApi)
     singleOf(::GoogleTasksApi)
     singleOf(::M4aEncoder)
