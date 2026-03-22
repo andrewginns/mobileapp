@@ -5,7 +5,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ApiConfig(
-    val nenyaUrl: String,
+    val openAiBaseUrl: String,
+    val openAiModel: String,
+    val openAiApiKey: String? = null,
     val notionOAuthBackendUrl: String,
     val notionApiUrl: String,
     override val bugUrl: String?,

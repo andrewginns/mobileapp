@@ -97,7 +97,9 @@ class NotionNoteClientIntegrationTest {
         val fakeUsersDao = FakeUsersDao()
         val api = NotionApi(
             ApiConfig(
-                nenyaUrl = "",
+                openAiBaseUrl = "",
+                openAiModel = "",
+                openAiApiKey = null,
                 notionOAuthBackendUrl = "",
                 notionApiUrl = "https://api.notion.com/v1",
                 bugUrl = "",

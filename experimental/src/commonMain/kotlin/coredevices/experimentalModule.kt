@@ -126,7 +126,9 @@ val experimentalModule = module {
 
     single {
         ApiConfig(
-            nenyaUrl = BuildKonfig.NENYA_URL,
+            openAiBaseUrl = BuildKonfig.OPENAI_BASE_URL,
+            openAiModel = BuildKonfig.OPENAI_MODEL,
+            openAiApiKey = BuildKonfig.OPENAI_API_KEY,
             notionOAuthBackendUrl = BuildKonfig.NOTION_OAUTH_BACKEND_URL,
             notionApiUrl = "https://api.notion.com/v1",
             bugUrl = CommonBuildKonfig.BUG_URL,

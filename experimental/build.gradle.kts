@@ -232,10 +232,18 @@ val properties = Properties().apply {
     }
 }
 
+fun buildConfigString(name: String, defaultValue: String? = null): String? {
+    val gradleValue = providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+    val localValue = properties.getProperty(name)?.takeIf { it.isNotBlank() }
+    return gradleValue ?: localValue ?: defaultValue
+}
+
 buildkonfig {
     packageName = "coredevices.ring"
     defaultConfigs {
-        buildConfigField(FieldSpec.Type.STRING, "NENYA_URL", "https://nenya-staging-460977838956.us-west1.run.app")
+        buildConfigField(FieldSpec.Type.STRING, "OPENAI_BASE_URL", buildConfigString("openAiBaseUrl", "https://api.openai.com/v1")!!)
+        buildConfigField(FieldSpec.Type.STRING, "OPENAI_MODEL", buildConfigString("openAiModel", "gpt-5")!!)
+        buildConfigField(FieldSpec.Type.STRING, "OPENAI_API_KEY", buildConfigString("openAiApiKey"), nullable = true)
         buildConfigField(FieldSpec.Type.STRING, "NOTION_OAUTH_BACKEND_URL", "https://index-oauth-460977838956.us-west1.run.app")
         buildConfigField(FieldSpec.Type.STRING, "GCLOUD_DICTATION_URL", "https://gcloud-dictation-460977838956.us-central1.run.app/recognize")
 
