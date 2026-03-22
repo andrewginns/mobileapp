@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ApiConfig(
+    val agentBackend: AgentBackend,
+    val nenyaUrl: String,
     val openAiBaseUrl: String,
     val openAiModel: String,
     val openAiApiKey: String? = null,

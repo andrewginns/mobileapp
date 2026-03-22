@@ -6,6 +6,7 @@ import coredevices.firestore.User
 import coredevices.firestore.UsersDao
 import coredevices.ring.BuildKonfig
 import coredevices.ring.agent.integrations.NotionIntegration
+import coredevices.ring.api.AgentBackend
 import coredevices.ring.api.ApiConfig
 import coredevices.ring.api.NotionApi
 import coredevices.ring.firestoreModule
@@ -97,6 +98,8 @@ class NotionNoteClientIntegrationTest {
         val fakeUsersDao = FakeUsersDao()
         val api = NotionApi(
             ApiConfig(
+                agentBackend = AgentBackend.Nenya,
+                nenyaUrl = "",
                 openAiBaseUrl = "",
                 openAiModel = "",
                 openAiApiKey = null,

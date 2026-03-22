@@ -241,6 +241,8 @@ fun buildConfigString(name: String, defaultValue: String? = null): String? {
 buildkonfig {
     packageName = "coredevices.ring"
     defaultConfigs {
+        buildConfigField(FieldSpec.Type.STRING, "AGENT_BACKEND", buildConfigString("agentBackend", "nenya")!!)
+        buildConfigField(FieldSpec.Type.STRING, "NENYA_URL", buildConfigString("nenyaUrl", "https://nenya-staging-460977838956.us-west1.run.app")!!)
         buildConfigField(FieldSpec.Type.STRING, "OPENAI_BASE_URL", buildConfigString("openAiBaseUrl", "https://api.openai.com/v1")!!)
         buildConfigField(FieldSpec.Type.STRING, "OPENAI_MODEL", buildConfigString("openAiModel", "gpt-5")!!)
         buildConfigField(FieldSpec.Type.STRING, "OPENAI_API_KEY", buildConfigString("openAiApiKey"), nullable = true)
