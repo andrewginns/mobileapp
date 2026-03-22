@@ -95,6 +95,14 @@ private val responsesJson = Json {
     encodeDefaults = true
 }
 
+private const val OPENAI_TOOL_NAME_SEPARATOR = "__"
+
+private fun encodeToolName(toolName: String): String =
+    toolName.replace(".", OPENAI_TOOL_NAME_SEPARATOR)
+
+private fun decodeToolName(toolName: String): String =
+    toolName.replace(OPENAI_TOOL_NAME_SEPARATOR, ".")
+
 internal fun buildResponsesRequestBody(
     model: String,
     input: String?,
@@ -127,7 +135,7 @@ internal fun buildResponsesRequestBody(
             add(
                 buildJsonObject {
                     put("type", declaration.type)
-                    put("name", function.name)
+                    put("name", encodeToolName(function.name))
                     put("description", function.description)
                     put("parameters", responsesJson.encodeToJsonElement(function.parameters))
                     put("strict", function.strict)
@@ -174,7 +182,7 @@ internal fun buildResponsesInput(
                         buildJsonObject {
                             put("type", "function_call")
                             put("call_id", toolCall.id)
-                            put("name", function.name)
+                            put("name", encodeToolName(function.name))
                             put("arguments", function.arguments)
                         }
                     )
@@ -246,7 +254,7 @@ internal fun parseResponsesRunResponse(rawBody: String): RunResponse {
                     id = callId,
                     type = "function",
                     function = FunctionToolCall(
-                        name = name,
+                        name = decodeToolName(name),
                         arguments = arguments
                     )
                 )
